@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>赤色陇原：甘肃红色历史数字体验</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+      body { 
+        font-family: 'Noto Sans SC', sans-serif; 
+        background-color: #020617; /* Fallback background */
+      }
+      #loading { 
+        display: flex; 
+        flex-direction: column;
+        justify-content: center; 
+        align-items: center; 
+        min-height: 100vh; 
+        background-color: #0f172a; 
+        color: #94a3b8; 
+        font-family: 'Noto Sans SC', sans-serif;
+      }
+      .spinner {
+        width: 56px;
+        height: 56px;
+        border: 5px solid #1e293b;
+        border-bottom-color: #67e8f9; /* Updated color */
+        border-radius: 50%;
+        display: inline-block;
+        box-sizing: border-box;
+        animation: rotation 1s linear infinite;
+        margin-bottom: 20px;
+      }
+      @keyframes rotation {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      @keyframes subtle-glow {
+        0% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.1), 0 0 30px rgba(99, 102, 241, 0.1); }
+        50% { box-shadow: 0 0 20px rgba(56, 189, 248, 0.2), 0 0 40px rgba(99, 102, 241, 0.2); }
+        100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.1), 0 0 30px rgba(99, 102, 241, 0.1); }
+      }
+      .main-container-glow {
+        animation: subtle-glow 8s ease-in-out infinite;
+      }
+    </style>
+    <!-- React libraries -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel for JSX transpilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.25.0",
+    "vite": "https://aistudiocdn.com/vite@^7.1.10",
+    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.0.4"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root">
+        <div id="loading">
+            <div class="spinner"></div>
+            <p>正在初始化应用，请稍候...</p>
+            <p style="font-size: 0.8rem; margin-top: 8px;">(首次加载可能需要一些时间)</p>
+        </div>
+    </div>
+    <!-- 
+      ============================================
+      ENTIRE REACT APPLICATION BUNDLED BELOW
+      This script contains all components and logic.
+      ============================================
+    -->
+    <script type="text/babel" data-type="module">
+      // Import external libraries
+      import { GoogleGenAI } from "https://esm.sh/@google/genai@0.14.0";
+      const { useState, useEffect, useRef, StrictMode, createContext, useContext } = React;
+      const { createRoot } = ReactDOM;
+
+      // --- START: APIKeyContext.tsx ---
+      const APIKeyContext = createContext(null);
+      // --- END: APIKeyContext.tsx ---
+
+      // --- START: constants.tsx ---
+      const UNDERSTAND_FEATURES = [
+        { id: 'history', label: '革命历史', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg> },
+        { id: 'heroes', label: '英雄人物', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg> },
+        { id: 'gallery', label: '历史瞬间', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> },
+        { id: 'timeline', label: '革命时间线', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> },
+      ];
+      const EXPLORE_FEATURES = [
+        { id: 'chatbot', label: 'AI问答', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg> },
+        { id: 'story-generator', label: 'AI故事', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg> },
+        { id: 'image-studio', label: 'AI绘画', icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.196-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.783-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg> },
+      ];
+      // --- END: constants.tsx ---
+
+      // --- START: services/geminiService.ts ---
+      const generateGansuContent = async (prompt, systemInstruction, apiKey) => {
+        if (!apiKey) {
+            return "错误：AI服务未配置。请输入您的API密钥。";
+        }
+        try {
+            const ai = new GoogleGenAI({ apiKey });
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: prompt,
+                config: {
+                    systemInstruction: systemInstruction,
+                }
+            });
+            return response.text;
+        } catch (error) {
+            console.error("Error generating content:", error);
+            return `抱歉，AI服务暂时无法响应。\n错误信息: ${error.message}\n(请检查您的API密钥是否有效)`;
+        }
+      };
+
+      const generateGansuImage = async (prompt, apiKey) => {
+          if (!apiKey) {
+            return "错误：AI服务未配置。请输入您的API密钥。";
+          }
+          try {
+              const ai = new GoogleGenAI({ apiKey });
+              const response = await ai.models.generateImages({
+                  model: 'imagen-4.0-generate-001',
+                  prompt: prompt,
+                  config: {
+                      numberOfImages: 1,
+                      outputMimeType: 'image/jpeg',
+                      aspectRatio: '1:1',
+                  },
+              });
+
+              if (response.generatedImages && response.generatedImages.length > 0) {
+                  const base64ImageBytes = response.generatedImages[0].image.imageBytes;
+                  return `data:image/jpeg;base64,${base64ImageBytes}`;
+              }
+              return "无法生成图片，请尝试其他提示词。";
+          } catch (error) {
+              console.error("Error generating image:", error);
+              return `抱歉，AI图像服务暂时无法响应。\n错误信息: ${error.message}\n(请检查您的API密钥是否有效)`;
+          }
+      };
+      // --- END: services/geminiService.ts ---
+
+      // --- START: components ---
+      const LoginPage = ({ onLogin, password }) => {
+        const [input, setInput] = useState('');
+        const [error, setError] = useState('');
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          if (input === password) {
+            setError('');
+            onLogin();
+          } else {
+            setError('密码错误，请重试。');
+          }
+        };
+
+        return (
+          <div className="w-full max-w-sm mx-auto z-10 flex flex-col flex-grow items-center justify-center my-8 md:my-12">
+            <div className="relative bg-slate-950/80 backdrop-blur-xl rounded-2xl shadow-2xl shadow-black/70 w-full flex flex-col items-center border border-slate-800 p-8 md:p-12 main-container-glow">
+              <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 tracking-wider mb-2">赤色陇原</h1>
+              <p className="text-slate-400 mb-8">数字体验平台</p>
+              <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+                <input
+                  type="password"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="请输入访问密码"
+                  className="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500 text-center transition-all"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  className="w-full bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-5 py-3 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all duration-300 disabled:from-slate-600/50 disabled:to-slate-700/50 disabled:text-slate-400 disabled:cursor-not-allowed transform hover:scale-105 hover:shadow-lg hover:shadow-sky-500/30"
+                >
+                  进入
+                </button>
+                {error && <p className="text-red-400 text-sm text-center mt-2">{error}</p>}
+              </form>
+            </div>
+          </div>
+        );
+      };
+      
+      const PasswordChangeModal = ({ currentPassword, onPasswordChange, onClose }) => {
+          const [oldPass, setOldPass] = useState('');
+          const [newPass, setNewPass] = useState('');
+          const [confirmPass, setConfirmPass] = useState('');
+          const [error, setError] = useState('');
+          const [success, setSuccess] = useState('');
+
+          const handleSubmit = (e) => {
+              e.preventDefault();
+              setError('');
+              setSuccess('');
+
+              if (oldPass !== currentPassword) {
+                  setError('当前密码不正确。');
+                  return;
+              }
+              if (newPass.length < 4) {
+                  setError('新密码至少需要4个字符。');
+                  return;
+              }
+              if (newPass !== confirmPass) {
+                  setError('两次输入的新密码不匹配。');
+                  return;
+              }
+              onPasswordChange(newPass);
+              setSuccess('密码已成功修改！');
+              setTimeout(onClose, 1500);
+          };
+
+          return (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={onClose}>
+                <div className="relative bg-slate-900 rounded-2xl border border-slate-700 shadow-2xl shadow-black/50 w-full max-w-md p-8" onClick={e => e.stopPropagation()}>
+                    <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-400 mb-6 text-center">修改密码</h3>
+                    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                        <input type="password" placeholder="当前密码" value={oldPass} onChange={e => setOldPass(e.target.value)} className="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500"/>
+                        <input type="password" placeholder="新密码" value={newPass} onChange={e => setNewPass(e.target.value)} className="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500"/>
+                        <input type="password" placeholder="确认新密码" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} className="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500"/>
+                        <div className="flex items-center justify-end gap-4 mt-4">
+                            <button type="button" onClick={onClose} className="text-slate-400 hover:text-white transition-colors px-4 py-2">取消</button>
+                            <button type="submit" className="bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-5 py-2 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all">保存</button>
+                        </div>
+                        {error && <p className="text-red-400 text-sm text-center mt-2">{error}</p>}
+                        {success && <p className="text-green-400 text-sm text-center mt-2">{success}</p>}
+                    </form>
+                </div>
+            </div>
+          );
+      };
+
+      const APIKeyInput = ({ onKeySubmit }) => {
+        const [key, setKey] = useState('');
+        const handleSubmit = (e) => {
+            e.preventDefault();
+            if (key.trim()) {
+                onKeySubmit(key.trim());
+            }
+        };
+
+        return (
+            <div className="text-center p-8 bg-slate-900/50 rounded-lg border border-slate-700">
+                <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-400 mb-4">请输入API密钥</h3>
+                <p className="text-slate-400 mb-6 text-sm">此AI功能需要有效的 Google AI API 密钥才能运行。</p>
+                <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+                    <input
+                        type="password"
+                        value={key}
+                        onChange={(e) => setKey(e.target.value)}
+                        placeholder="在此输入您的 API 密钥"
+                        className="flex-grow bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500"
+                    />
+                    <button
+                        type="submit"
+                        disabled={!key.trim()}
+                        className="bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-5 py-3 sm:py-2 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        保存并使用
+                    </button>
+                </form>
+            </div>
+        );
+      };
+
+      const Header = ({ onLogout, onShowPasswordModal }) => (
+        <header className="relative text-center py-8 md:py-10 px-4">
+          <div className="absolute top-4 right-4 flex gap-2">
+            <button onClick={onShowPasswordModal} className="text-slate-400 hover:text-sky-400 transition-colors p-2 rounded-full hover:bg-slate-800/50" title="修改密码">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 8a6 6 0 11-12 0 6 6 0 0112 0zM7 8a3 3 0 116 0 3 3 0 01-6 0z" clipRule="evenodd" /><path d="M5.99 12.001a1 1 0 00-1.98 0l-.12.001a4.502 4.502 0 00-1.38 8.657l.322.04A2.5 2.5 0 014.5 21h11a2.5 2.5 0 012.678-2.298l.322-.04a4.502 4.502 0 00-1.38-8.657l-.12-.001a1 1 0 00-1.98 0h-6z" /></svg>
+            </button>
+            <button onClick={onLogout} className="text-slate-400 hover:text-sky-400 transition-colors p-2 rounded-full hover:bg-slate-800/50" title="退出登录">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" /></svg>
+            </button>
+          </div>
+          <h1 
+            className="text-5xl md:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 tracking-widest"
+            style={{ textShadow: '0 0 25px rgba(56, 189, 248, 0.4), 0 0 10px rgba(255, 255, 255, 0.1)' }}
+          >
+            赤色陇原
+          </h1>
+          <p className="text-slate-400 mt-3 text-base md:text-lg tracking-wider">
+            甘肃红色历史数字体验
+          </p>
+        </header>
+      );
+      
+      const MainTabs = ({ activeTab, onTabClick }) => (
+        <div className="flex justify-center border-b border-slate-800 px-4 md:px-8">
+            <div className="flex space-x-6">
+                <button
+                    onClick={() => onTabClick('understand')}
+                    className={`relative px-6 py-5 text-lg font-bold transition-colors duration-300 ${activeTab === 'understand' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-100'}`}
+                >
+                    了解历史
+                    {activeTab === 'understand' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full"></span>}
+                </button>
+                <button
+                    onClick={() => onTabClick('explore')}
+                    className={`relative px-6 py-5 text-lg font-bold transition-colors duration-300 ${activeTab === 'explore' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-100'}`}
+                >
+                    探索历史
+                     {activeTab === 'explore' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full"></span>}
+                </button>
+            </div>
+        </div>
+      );
+      
+      const SubFeatureTabs = ({ features, activeFeature, setActiveFeature }) => (
+        <div className="flex justify-center items-center gap-4 md:gap-6 px-4 md:px-8 py-4 bg-slate-950/40 border-b border-slate-800/60">
+            {features.map((feature) => (
+                <button
+                    key={feature.id}
+                    onClick={() => setActiveFeature(feature.id)}
+                    className={`
+                        px-4 py-2 text-sm font-semibold rounded-full flex items-center gap-2
+                        transition-all duration-300 ease-in-out transform hover:-translate-y-0.5
+                        focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900
+                        ${activeFeature === feature.id 
+                            ? 'bg-sky-500/20 text-sky-300 shadow-md shadow-sky-900/50' 
+                            : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'}
+                    `}
+                    aria-current={activeFeature === feature.id ? 'page' : undefined}
+                >
+                    {feature.icon}
+                    <span className="hidden md:inline">{feature.label}</span>
+                </button>
+            ))}
+        </div>
+      );
+
+
+      const History = () => {
+        const historySections = [
+            {
+                title: '会宁会师：长征的胜利',
+                content: '1936年10月，中国工农红军第一、二、四方面军在甘肃会宁胜利会师，标志着举世闻名的二万五千里长征胜利结束。会宁会师是中国革命走向胜利的伟大转折点，它为抗日民族统一战线的形成和全国抗战的到来奠定了坚实的基础。',
+            },
+            {
+                title: '两当兵变：点燃陇南革命火种',
+                content: '1932年，由习仲勋等老一辈无产阶级革命家领导的“两当兵变”，是在甘肃境内发动的第一次由中国共产党领导的武装起义。这次兵变在陇南地区播下了革命的火种，为后来陕甘边革命根据地的建立积累了宝贵的经验。',
+            },
+            {
+                title: '南梁精神：革命的摇篮',
+                content: '以南梁为中心的陕甘边革命根据地，是中国北方第一个山区革命根据地。刘志丹、谢子长、习仲勋等革命家在这里创建了军政一体的红色政权。军民团结、艰苦奋斗的“南梁精神”，成为中国革命精神谱系中的重要组成部分。',
+            }
+        ];
+        const [isLoaded, setIsLoaded] = useState(false);
+
+        useEffect(() => {
+            const timer = setTimeout(() => setIsLoaded(true), 100);
+            return () => clearTimeout(timer);
+        }, []);
+
+        return (
+            <div>
+                <div className={`transition-opacity duration-700 ease-in ${isLoaded ? 'opacity-100' : 'opacity-0'}`}>
+                    <h2 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 text-center mb-4">甘肃的红色革命历史</h2>
+                    <p className="text-center max-w-3xl mx-auto text-slate-300 mb-10">
+                        甘肃，这片古老而厚重的土地，在中国革命史上留下了浓墨重彩的一笔。这里是红军长征重要的途经地和会师地，是陕甘宁革命根据地的重要组成部分。无数革命先辈在这里抛头颅、洒热血，铸就了不朽的丰碑。
+                    </p>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {historySections.map((section, index) => (
+                        <div 
+                            key={section.title}
+                            className={`
+                                group bg-slate-900/50 rounded-xl p-6 border border-slate-800/70
+                                transform transition-all duration-300 ease-in-out
+                                hover:border-sky-400/60 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-sky-900/50
+                                ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'}
+                            `}
+                            style={{ transitionDelay: `${index * 100}ms` }}
+                        >
+                            <h3 className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400 transition-colors duration-300 group-hover:text-sky-300 mb-4">
+                                {section.title}
+                            </h3>
+                            <p className="text-slate-300 text-sm leading-relaxed">
+                                {section.content}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+      };
+
+      const Heroes = () => {
+        const heroesData = [
+            { name: '刘志丹', title: '陕甘边革命根据地主要创建者之一', description: '刘志丹同志是杰出的无产阶级革命家、军事家，中国工农红军的高级将领。他以卓越的军事才能和坚定的革命信念，参与并领导了渭华起义等多次重要武装斗争。作为陕甘红军和革命根据地的核心创始人与领导者之一，他为根据地的建立、巩固和发展呕心沥血，建立了不朽功勋。毛泽东同志高度评价他为“群众领袖，民族英雄”，其英名与精神永载史册。' },
+            { name: '谢子长', title: '陕北红军和苏区创建人', description: '谢子长同志是中国工农红军的卓越指挥员和陕北红军的创始人。他意志坚定，作战勇猛，是忠诚的共产主义战士。他与刘志丹等同志并肩作战，共同创建了陕北革命根据地，为中央红军长征提供了宝贵的落脚点和战略后方。他的一生是革命の一生，战斗的一生，为中国人民的解放事业献出了宝贵的生命，其革命业绩彪炳千古。' },
+            { name: '习仲勋', title: '陕甘边区苏维埃政府主席', description: '习仲勋同志是伟大的共产主义战士，杰出的无产阶级革命家，我党、我军卓越的政治工作领导人。作为陕甘边革命根据地的主要创建者和领导者之一，他年仅21岁就被选为陕甘边区苏维埃政府主席。在极端困难和复杂的斗争环境中，他坚持从实际出发，执行正确的方针政策，团结各族人民，为根据地的巩固和发展作出了不可磨灭的历史贡献。' },
+        ];
+        const [expandedHeroName, setExpandedHeroName] = useState(null);
+
+        const handleHeroClick = (heroName) => {
+            setExpandedHeroName(prev => (prev === heroName ? null : heroName));
+        };
+
+        return (
+            <div>
+            <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 mb-6 text-center">红色英雄谱</h2>
+            <div className="space-y-6">
+                {heroesData.map((hero) => {
+                    const isExpanded = expandedHeroName === hero.name;
+                    return (
+                        <div
+                            key={hero.name}
+                            className="bg-slate-900/50 rounded-xl p-6 shadow-lg border border-slate-800/70 cursor-pointer transition-all duration-300 hover:border-sky-500/50 hover:bg-slate-900/70 hover:shadow-sky-800/20 hover:-translate-y-1"
+                            onClick={() => handleHeroClick(hero.name)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyPress={(e) => e.key === 'Enter' && handleHeroClick(hero.name)}
+                        >
+                            <h3 className="text-xl font-bold text-stone-100">{hero.name}</h3>
+                            <p className="text-sm text-sky-500 mt-1">{hero.title}</p>
+                            <div
+                                className="relative transition-all duration-500 ease-in-out overflow-hidden"
+                                style={{ maxHeight: isExpanded ? '500px' : '42px' }}
+                            >
+                                <p className="text-slate-300 mt-4 text-sm leading-relaxed">
+                                {hero.description}
+                                </p>
+                                {!isExpanded && <div className="absolute bottom-0 left-0 w-full h-8 bg-gradient-to-t from-slate-900/80 to-transparent pointer-events-none"></div>}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+            </div>
+        );
+      };
+      
+      const Gallery = () => {
+          const galleryData = [
+            { id: 1, title: '会宁会师', imageUrl: 'https://pic.vjshi.com/2022-06-12/4bf54202d39b4f54a51d82cbb67d4e32/00002.jpg?x-oss-process=style/watermark', description: '1936年10月，中国工农红军三大主力在甘肃会宁胜利会师，宣告了长征的伟大胜利。这一历史性事件是中国革命从挫折走向胜利的转折点，为开启抗日战争新局面奠定了坚实基础。会宁会师纪念塔巍然屹立，向世界昭示着长征精神的永恒光辉。' },
+            { id: 2, title: '南梁革命根据地', imageUrl: 'https://x0.ifengimg.com/ucms/2022_28/2FB287697BD8D8E5FDDD9FBB9EA6F90D01C7C0FD_size162_w1080_h721.jpg', description: '以南梁为中心的陕甘边革命根据地，是土地革命战争后期全国“硕果仅存”的完整革命根据地。刘志丹、谢子长、习仲勋等老一辈革命家在这里创建了中国北方第一个山区革命政权，孕育了面向群众、艰苦奋斗的“南梁精神”，为中央红军提供了长征的落脚点。' },
+            { id: 3, title: '血战腊子口', imageUrl: 'https://pic4.zhimg.com/v2-c98f71f83ac96a573d2d7adaf678f907_r.jpg', description: '腊子口是横亘在红军长征路上的一道天险，两山对峙，隘口狭窄。1935年9月，英勇的红军战士以大无畏的革命精神，正面强攻与攀登悬崖迂回包抄相结合，成功攻克天险腊子口，打开了北上进入陕甘的通道，是军事史上以弱胜强的奇迹。' },
+            { id: 4, title: '哈达铺决策', imageUrl: 'https://pic.huitu.com/res/20210602/2466868_20210602184122047020_1.jpg', description: '1935年9月，中央红军长征抵达甘肃哈达铺。在这里，部队得到了难得的休整和物资补充。更重要的是，毛泽东同志从一张旧报纸上获悉了陕北有红军和根据地的消息，从而作出了将长征落脚点放在陕北的重大决策。哈达铺因此成为决定中国革命命运的“决策地”和“加油站”。' },
+          ];
+          const [expandedItemId, setExpandedItemId] = useState(null);
+
+          const handleItemClick = (itemId) => {
+            setExpandedItemId(prev => (prev === itemId ? null : itemId));
+          };
+
+          return (
+            <div>
+                <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 mb-6 text-center">定格的历史瞬间</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {galleryData.map((item) => {
+                        const isExpanded = expandedItemId === item.id;
+                        return (
+                        <div
+                            key={item.id}
+                            className="bg-slate-900/50 rounded-xl shadow-lg border border-slate-800/70 flex flex-col cursor-pointer transition-all duration-300 hover:border-sky-500/50 hover:bg-slate-900/70 hover:shadow-sky-800/20 hover:-translate-y-1 overflow-hidden group"
+                            onClick={() => handleItemClick(item.id)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyPress={(e) => e.key === 'Enter' && handleItemClick(item.id)}
+                        >
+                            <div className="h-48 w-full overflow-hidden">
+                                <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                            </div>
+                            <div className="p-6">
+                                <h3 className="text-xl font-bold text-stone-100 mb-2">{item.title}</h3>
+                                <div 
+                                    className="relative transition-all duration-500 ease-in-out overflow-hidden"
+                                    style={{ maxHeight: isExpanded ? '500px' : '65px' }}
+                                >
+                                    <p className="text-sm text-slate-300 leading-relaxed">
+                                    {item.description}
+                                    </p>
+                                    {!isExpanded && <div className="absolute bottom-0 left-0 w-full h-8 bg-gradient-to-t from-slate-900/80 to-transparent pointer-events-none"></div>}
+                                </div>
+                            </div>
+                        </div>
+                        );
+                    })}
+                </div>
+            </div>
+          );
+      };
+      
+      const Timeline = () => {
+        const timelineData = [
+            { year: '1932年4月', title: '两当兵变', description: '由习仲勋等共产党人领导，在甘肃境内打响了武装反抗国民党反动统治的第一枪，播撒了革命的火种。', details: '这次起义由习仲勋等革命者领导，是甘肃南部地区建立苏维埃政权的大胆尝试。虽然起义被优势的国民党军队迅速镇压，但其政治影响深远。它展示了共产党日益增长的影响力及其在敌人队伍内部组织起来的能力，为未来在西北地区的军事和政治斗争提供了宝贵的经验。' },
+            { year: '1933年', title: '陕甘边革命根据地建立', description: '以南梁为中心，刘志丹、谢子长、习仲勋等人创建了中国北方第一个山区革命根据地，成为革命的坚实摇篮。', details: '以南梁为中心的这块根据地是一个战略要塞，是少数几个在国民党围剿中幸存下来的苏维埃地区之一。它的存在为长征提供了重要的避难所和战略目的地，对红军主力部队的生存和重组至关重要。“南梁精神”中的自力更生、艰苦奋斗，成为党革命精神的重要组成部分。' },
+            { year: '1935年9月', title: '哈达铺决策', description: '中央红军在哈达铺休整，毛泽东从报纸上获知陕北红军消息，作出了将长征落脚点放在陕北的英明决策。', details: '在突破敌人封锁线后，红军筋疲力尽，对最终目的地尚不确定。在哈达铺这个小镇上，毛泽东、周恩来等领导人在当地邮局发现了报纸，上面详细记载了刘志丹领导下的陕北苏维埃根据地和红军部队的存在。这一情报是一个转折点，为长征的结束提供了一个明确可行的目的地。' },
+            { year: '1935年9月', title: '激战腊子口', description: '红军以大无畏的英雄气概，攻克天险腊子口，为北上打开了关键通道，是军事史上的一个奇迹。', details: '腊子口是一个险要的天然瓶颈，狭窄的峡谷两侧是悬崖峭壁，由国民党军队防守。一小队红军先锋在夜色的掩护下攀登险峻的悬崖，从侧翼包抄守军，同时另一支部队发动正面攻击。这场英勇而战术高超的胜利对于红军摆脱国民党军队的追击、进入甘肃开阔地带至关重要。' },
+            { year: '1936年10月', title: '会宁会师', description: '红军三大主力在会宁胜利会师，宣告了举世闻名的二万五千里长征的伟大胜利，是中国革命走向胜利的转折点。', details: '红一、二、四方面军在会宁县的汇合，标志着一万二千五百公里长征的胜利结束。这次历史性的团聚保存了党和红军的核心力量，将中国革命的指挥中心转移到西北，为随后抗击日本侵略奠定了基础。会宁会师被誉为象征团结、毅力和中国革命潮流转变的关键时刻。' },
+        ];
+        const [expandedItemTitle, setExpandedItemTitle] = useState(null);
+        
+        const handleItemClick = (itemTitle) => {
+            setExpandedItemTitle(prev => (prev === itemTitle ? null : itemTitle));
+        };
+
+        return (
+            <div className="container mx-auto px-4">
+            <h2 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-400 mb-12 text-center" style={{textShadow: '0 0 10px rgba(56, 189, 248, 0.3)'}}>
+                甘肃红色革命时间线
+            </h2>
+            <div className="relative wrap overflow-hidden h-full">
+                <div className="absolute left-1/2 -ml-[1.5px] h-full w-1 bg-slate-800"></div>
+                {timelineData.map((item, index) => {
+                const isExpanded = expandedItemTitle === item.title;
+                return (
+                    <div key={index} className={`mb-8 flex justify-between items-center w-full ${index % 2 === 0 ? 'flex-row-reverse left-timeline' : 'right-timeline'}`}>
+                    <div className="order-1 w-5/12"></div>
+                    <div className="z-20 flex items-center order-1 bg-slate-900 shadow-xl w-10 h-10 rounded-full border-2 border-sky-500">
+                        <div className="mx-auto w-3 h-3 bg-sky-400 rounded-full animate-ping"></div>
+                    </div>
+                    <div 
+                        className="order-1 bg-slate-900/50 rounded-xl shadow-xl w-5/12 px-6 py-4 border border-slate-800 hover:border-sky-400/50 transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-sky-800/20" 
+                        onClick={() => handleItemClick(item.title)} role="button" tabIndex={0} onKeyPress={(e) => e.key === 'Enter' && handleItemClick(item.title)}
+                    >
+                        <time className="text-sm font-semibold text-sky-300 tracking-wider">{item.year}</time>
+                        <h3 className="mb-3 font-bold text-gray-100 text-lg mt-1">{item.title}</h3>
+                        <p className="text-sm leading-snug tracking-wide text-gray-300 text-opacity-100">{item.description}</p>
+                        <div 
+                        className="transition-all duration-700 ease-in-out overflow-hidden"
+                        style={{ maxHeight: isExpanded ? '1000px' : '0px' }}
+                        >
+                        <p className="text-sm mt-4 pt-4 border-t border-slate-700/50 text-slate-400 leading-relaxed">
+                            {item.details}
+                        </p>
+                        </div>
+                    </div>
+                    </div>
+                );
+                })}
+            </div>
+            </div>
+        );
+      };
+      
+      const Chatbot = () => {
+        const { apiKey, setApiKey } = useContext(APIKeyContext);
+        const systemInstruction = "你是一位甘肃红色历史专家，知识渊博，回答问题时请使用简洁、准确、引人-入胜的语言。";
+        const [messages, setMessages] = useState([
+          { role: 'model', content: '您好！我是甘肃红色历史专家。关于甘肃的革命故事，您想了解些什么？' }
+        ]);
+        const [input, setInput] = useState('');
+        const [isLoading, setIsLoading] = useState(false);
+        const messagesEndRef = useRef(null);
+
+        useEffect(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }, [messages]);
+
+        const handleSendMessage = async (e) => {
+          e.preventDefault();
+          if (!input.trim() || isLoading) return;
+          const userMessage = { role: 'user', content: input };
+          setMessages(prev => [...prev, userMessage]);
+          setInput('');
+          setIsLoading(true);
+          const response = await generateGansuContent(input, systemInstruction, apiKey);
+          const modelMessage = { role: 'model', content: response };
+          setMessages(prev => [...prev, modelMessage]);
+          setIsLoading(false);
+        };
+        
+        const isErrorMessage = (content) => content.startsWith('错误：') || content.startsWith('抱歉，');
+
+        if (!apiKey) {
+            return <APIKeyInput onKeySubmit={setApiKey} />;
+        }
+
+        return (
+            <div className="flex flex-col h-[60vh] max-h-[calc(85vh-200px)]">
+            <div className="flex-grow overflow-y-auto pr-4 space-y-6">
+                {messages.map((msg, index) => (
+                <div key={index} className={`flex items-end gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    {msg.role === 'model' && <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex-shrink-0 flex items-center justify-center font-bold text-sky-400 text-sm border-2 border-slate-600">AI</div>}
+                    <div className={`max-w-md lg:max-w-xl p-4 rounded-xl shadow-lg ${msg.role === 'user' ? 'bg-indigo-950/60 rounded-br-none' : 'bg-slate-800/60 rounded-bl-none'}`}>
+                        <p className={`text-sm whitespace-pre-wrap leading-relaxed ${isErrorMessage(msg.content) ? 'text-red-400' : 'text-stone-200'}`}>{msg.content}</p>
+                    </div>
+                </div>
+                ))}
+                {isLoading && (
+                    <div className="flex items-end gap-3 justify-start">
+                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex-shrink-0 flex items-center justify-center font-bold text-sky-400 text-sm border-2 border-slate-600">AI</div>
+                        <div className="max-w-md p-4 rounded-xl bg-slate-800/60 rounded-bl-none">
+                            <div className="flex items-center space-x-2">
+                                <div className="h-2 w-2 bg-sky-400 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                                <div className="h-2 w-2 bg-sky-400 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                                <div className="h-2 w-2 bg-sky-400 rounded-full animate-bounce"></div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                <div ref={messagesEndRef} />
+            </div>
+            <form onSubmit={handleSendMessage} className="mt-6 flex gap-3">
+                <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="请输入您的问题..." className="flex-grow bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500" disabled={isLoading} />
+                <button type="submit" disabled={isLoading || !input.trim()} className="bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-5 py-2 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all duration-300 disabled:from-slate-600/50 disabled:to-slate-700/50 disabled:text-slate-400 disabled:cursor-not-allowed">
+                {isLoading ? '...' : '发送'}
+                </button>
+            </form>
+            </div>
+        );
+      };
+      
+      const StoryGenerator = () => {
+        const { apiKey, setApiKey } = useContext(APIKeyContext);
+        const systemInstruction = "你是一位才华横溢的红色故事作家。请根据用户提供的关键词，创作一个关于甘肃红色历史的、引人-入胜的短篇故事。故事要有情节、有情感，能够打动人心。";
+        const [topic, setTopic] = useState('红军长征在会宁');
+        const [story, setStory] = useState('');
+        const [isLoading, setIsLoading] = useState(false);
+
+        const handleGenerateStory = async () => {
+          if (!topic.trim() || isLoading) return;
+          setIsLoading(true);
+          setStory('');
+          const prompt = `请围绕“${topic}”这个主题，写一个短篇故事。`;
+          const response = await generateGansuContent(prompt, systemInstruction, apiKey);
+          setStory(response);
+          setIsLoading(false);
+        };
+        
+        const isErrorMessage = (content) => content.startsWith('错误：') || content.startsWith('抱歉，');
+        
+        if (!apiKey) {
+            return <APIKeyInput onKeySubmit={setApiKey} />;
+        }
+
+        return (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col md:flex-row gap-3">
+              <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="输入故事主题, 如: 两当兵变" className="flex-grow bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500" disabled={isLoading}/>
+              <button onClick={handleGenerateStory} disabled={isLoading || !topic.trim()} className="bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-6 py-3 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all duration-300 disabled:from-slate-600/50 disabled:to-slate-700/50 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center">
+                {isLoading ? '生成中...' : '生成红色故事'}
+              </button>
+            </div>
+            <div className="bg-slate-900/30 p-6 rounded-lg min-h-[40vh] border border-slate-800 relative overflow-y-auto">
+                <div className="relative z-10">
+                {isLoading && !story && <div className="flex justify-center items-center h-full text-slate-400">AI正在构思一个感人的故事...</div>}
+                {story && (
+                  <div className={`prose prose-stone prose-invert max-w-none whitespace-pre-wrap leading-relaxed ${isErrorMessage(story) ? 'text-red-400' : 'text-stone-300'}`}>
+                    <p>{story}</p>
+                  </div>
+                )}
+                {!isLoading && !story && <div className="flex justify-center items-center h-full text-slate-500">点击按钮，让AI为您讲述一段峥嵘岁月。</div>}
+              </div>
+            </div>
+          </div>
+        );
+      };
+      
+      const ImageStudio = () => {
+        const { apiKey, setApiKey } = useContext(APIKeyContext);
+        const [prompt, setPrompt] = useState('一位坚毅的红军战士在雪山之巅，背景是甘肃的壮丽山河，油画风格');
+        const [imageUrl, setImageUrl] = useState('');
+        const [isLoading, setIsLoading] = useState(false);
+        const [error, setError] = useState('');
+
+        const handleGenerateImage = async () => {
+          if (!prompt.trim() || isLoading) return;
+          setIsLoading(true);
+          setImageUrl('');
+          setError('');
+          const augmentedPrompt = `关于红色甘肃主题：${prompt}`;
+          const result = await generateGansuImage(augmentedPrompt, apiKey);
+          if (result.startsWith('data:image')) {
+            setImageUrl(result);
+          } else {
+            setError(result);
+          }
+          setIsLoading(false);
+        };
+        
+        if (!apiKey) {
+            return <APIKeyInput onKeySubmit={setApiKey} />;
+        }
+
+        return (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col md:flex-row gap-3">
+              <input type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="输入画面描述..." className="flex-grow bg-slate-800/50 border border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-stone-200 placeholder-slate-500" disabled={isLoading}/>
+              <button onClick={handleGenerateImage} disabled={isLoading || !prompt.trim()} className="bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold px-6 py-3 rounded-lg hover:from-sky-400 hover:to-indigo-500 transition-all duration-300 disabled:from-slate-600/50 disabled:to-slate-700/50 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center">
+                {isLoading ? '生成中...' : '生成艺术画作'}
+              </button>
+            </div>
+            <div className="aspect-square w-full max-w-lg mx-auto bg-slate-900/40 rounded-lg border border-slate-800 flex items-center justify-center overflow-hidden relative shadow-inner">
+              {isLoading && (
+                <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center z-10">
+                  <div className="spinner !w-10 !h-10"></div>
+                  <p className="text-stone-300">AI画师正在挥洒创意...</p>
+                  <p className="text-xs text-slate-400 mt-1">(图片生成可能需要一些时间)</p>
+                </div>
+              )}
+              {imageUrl && !isLoading && <img src={imageUrl} alt={prompt} className="w-full h-full object-cover"/>}
+              {error && <p className="text-red-400 p-4 text-center">{error}</p>}
+              {!imageUrl && !isLoading && !error && (
+                  <div className="text-center text-slate-600 px-4">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.196-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.783-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
+                      <p className="mt-2 text-sm">AI生成的画作将显示于此</p>
+                  </div>
+              )}
+            </div>
+          </div>
+        );
+      };
+      
+      // --- END: components ---
+
+      // --- START: App.tsx ---
+      const AppContent = ({ onLogout, onShowPasswordModal }) => {
+        const [activeMainTab, setActiveMainTab] = useState(null);
+        const [activeFeature, setActiveFeature] = useState(null);
+        const [isContentTransitioning, setIsContentTransitioning] = useState(false);
+        const [nextFeature, setNextFeature] = useState(null);
+
+        const handleMainTabClick = (tabId) => {
+            if (activeMainTab !== tabId) {
+                setActiveMainTab(tabId);
+                const newFirstFeature = tabId === 'understand' ? UNDERSTAND_FEATURES[0].id : EXPLORE_FEATURES[0].id;
+                
+                if (activeFeature) {
+                    setNextFeature(newFirstFeature);
+                    setIsContentTransitioning(true);
+                } else {
+                    setActiveFeature(newFirstFeature);
+                }
+            }
+        };
+
+        const handleFeatureChange = (featureId) => {
+            if (featureId !== activeFeature) {
+                setNextFeature(featureId);
+                setIsContentTransitioning(true);
+            }
+        };
+
+        useEffect(() => {
+            if (nextFeature) {
+                const timer = setTimeout(() => {
+                    setActiveFeature(nextFeature);
+                    setNextFeature(null);
+                    setIsContentTransitioning(false);
+                }, 300);
+                return () => clearTimeout(timer);
+            }
+        }, [nextFeature]);
+
+        const renderFeature = () => {
+            if (!activeFeature) return null;
+            switch (activeFeature) {
+                case 'history': return <History />;
+                case 'heroes': return <Heroes />;
+                case 'gallery': return <Gallery />;
+                case 'timeline': return <Timeline />;
+                case 'chatbot': return <Chatbot />;
+                case 'story-generator': return <StoryGenerator />;
+                case 'image-studio': return <ImageStudio />;
+                default: return null;
+            }
+        };
+
+        const featuresForActiveTab = activeMainTab === 'understand' ? UNDERSTAND_FEATURES : EXPLORE_FEATURES;
+        
+        return (
+          <div className="w-full max-w-5xl mx-auto z-10 flex flex-col flex-grow items-center justify-center my-8 md:my-12">
+            <div className="relative bg-slate-950/80 backdrop-blur-2xl rounded-2xl shadow-2xl shadow-black/60 w-full flex flex-col border border-slate-800/50 transition-all duration-500 ease-in-out main-container-glow">
+              <div className="relative z-10 flex flex-col">
+                <Header onLogout={onLogout} onShowPasswordModal={onShowPasswordModal} />
+                <MainTabs activeTab={activeMainTab} onTabClick={handleMainTabClick} />
+                
+                <div className={`transition-all duration-500 ease-in-out ${activeMainTab ? 'max-h-screen opacity-100 visible' : 'max-h-0 opacity-0 invisible'}`}>
+                    <div className={`${activeMainTab ? 'animate-slide-in' : ''}`}>
+                         <SubFeatureTabs features={featuresForActiveTab} activeFeature={activeFeature} setActiveFeature={handleFeatureChange} />
+                    </div>
+                </div>
+
+                <main className={`flex-grow p-6 md:p-8 transition-opacity duration-300 ${isContentTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+                    {activeMainTab ? renderFeature() : (
+                        <div className="text-center py-20 text-slate-500">
+                            <h2 className="text-2xl font-semibold mb-2 text-slate-300">欢迎来到赤色陇原</h2>
+                            <p>请选择上方的一个类别以开始探索甘肃的红色历史。</p>
+                        </div>
+                    )}
+                </main>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      function App() {
+        const [isAuthenticated, setIsAuthenticated] = useState(false);
+        const [password, setPassword] = useState('1234');
+        const [showPasswordModal, setShowPasswordModal] = useState(false);
+        const [apiKey, setApiKey] = useState(null);
+
+        const handleLogout = () => {
+          setIsAuthenticated(false);
+          setApiKey(null); // Reset API key on logout
+        };
+
+        return (
+            <div 
+              className="min-h-screen text-stone-300 flex flex-col items-center p-4 selection:bg-sky-500/30 overflow-x-hidden relative"
+              style={{
+                backgroundImage: `url('https://images.pexels.com/photos/3408744/pexels-photo-3408744.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2')`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundAttachment: 'fixed',
+              }}
+            >
+              <div className="absolute inset-0 z-0 bg-slate-950/80 backdrop-blur-sm"></div>
+              <style>{`.prose { font-family: 'Noto Sans SC', sans-serif; }`}</style>
+              
+              <APIKeyContext.Provider value={{ apiKey, setApiKey }}>
+                {isAuthenticated ? (
+                  <>
+                    <AppContent onLogout={handleLogout} onShowPasswordModal={() => setShowPasswordModal(true)} />
+                    {showPasswordModal && <PasswordChangeModal currentPassword={password} onPasswordChange={setPassword} onClose={() => setShowPasswordModal(false)} />}
+                  </>
+                ) : (
+                  <LoginPage onLogin={() => setIsAuthenticated(true)} password={password} />
+                )}
+              </APIKeyContext.Provider>
+              
+              <footer className="relative w-full text-center pt-8 pb-6 z-10 mt-auto">
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-xs h-px bg-gradient-to-r from-transparent via-sky-500/30 to-transparent"></div>
+                <p className="text-sm text-slate-500">“赤色陇原”数字交互产品</p>
+              </footer>
+            </div>
+        );
+      }
+      
+      // --- END: App.tsx ---
+
+      // --- START: index.tsx ---
+      const rootElement = document.getElementById('root');
+      if (!rootElement) {
+        throw new Error("Could not find root element to mount to");
+      }
+      const root = createRoot(rootElement);
+      root.render(
+        <StrictMode>
+          <App />
+        </StrictMode>
+      );
+      // --- END: index.tsx ---
+
+    </script>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
